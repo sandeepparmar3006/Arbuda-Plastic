@@ -226,6 +226,10 @@
 
   /* open modal */
   function openModal(p) {
+    var url = new URL(location.href);
+    url.searchParams.set('product', p.id);
+    history.replaceState(null, '', url);
+
     activeProduct = p;
     activePhoto   = 0;
 
@@ -337,6 +341,16 @@
     backdrop.inert = true;
     document.body.style.overflow = '';
     activeProduct = null;
+    var url = new URL(location.href);
+    url.searchParams.delete('product');
+    history.replaceState(null, '', url);
+  }
+
+  /* deep link: products.html?product=<id> opens that product */
+  var qProduct = new URLSearchParams(location.search).get('product');
+  if (qProduct) {
+    var linked = allProducts.find(function (pr) { return pr.id === qProduct; });
+    if (linked) openModal(linked);
   }
 
   modalClose.addEventListener('click', closeModal);

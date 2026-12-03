@@ -260,24 +260,29 @@
   /* ── Pointer drag to scroll ── */
   var dragging = false, startX = 0, startScroll = 0, dragMoved = false;
 
+  /* Capture the pointer only once it actually moves, so a plain click on a
+     card link still navigates but a drag starting on a card still scrolls. */
   viewport.addEventListener('pointerdown', function (e) {
-    dragMoved = false;
-    /* don't capture the pointer on links — capture retargets the click
-       to the viewport and the link never activates */
-    if (e.target.closest('a')) return;
+    if (e.pointerType !== 'mouse' || e.button !== 0) return; /* touch scrolls natively */
+    if (e.target.closest('.card-enquire')) return;
     dragging = true;
+    dragMoved = false;
     paused = true;
     startX = e.clientX;
     startScroll = viewport.scrollLeft;
-    viewport.classList.add('is-dragging');
-    viewport.setPointerCapture(e.pointerId);
   });
   viewport.addEventListener('pointermove', function (e) {
     if (!dragging) return;
-    if (Math.abs(e.clientX - startX) > 5) dragMoved = true;
+    if (!dragMoved && Math.abs(e.clientX - startX) > 5) {
+      dragMoved = true;
+      viewport.classList.add('is-dragging');
+      viewport.setPointerCapture(e.pointerId);
+    }
+    if (!dragMoved) return;
     viewport.scrollLeft = startScroll - (e.clientX - startX);
     normalize();
   });
+  viewport.addEventListener('dragstart', function (e) { e.preventDefault(); });
   function endDrag(e) {
     if (!dragging) return;
     dragging = false;
