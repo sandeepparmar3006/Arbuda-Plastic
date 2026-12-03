@@ -57,6 +57,34 @@ sitemap.xml, robots.txt  Search engine crawl files
 CNAME                 Custom domain config for GitHub Pages
 ```
 
+## Maintenance notes
+
+Notes for whoever works on the site next (people or coding agents). Newest first.
+
+### 2026-12-03: Home carousel fixes and product deep links
+
+**Home product carousel (`#bandViewport` / `#bandTrack`, logic in `assets/js/main.js`, "PRODUCT MARQUEE" block)**
+- Bug: the carousel did not auto-scroll on desktop or mobile. Cause: it added a sub-pixel step to `scrollLeft` each frame, and browsers round `scrollLeft` to whole pixels, so on 120Hz screens (0.45px per frame) every step was dropped. Fix: keep the position in a float (`pos`) and write it to `scrollLeft` each frame. Speed is `SPEED = 54` px per second, independent of refresh rate. Do not go back to `scrollLeft += smallNumber`.
+- Bug: on touch devices one tap paused it forever, because a tap leaves a sticky `:hover`. Fix: hover-pause only for `pointerType === 'mouse'` (tracked in `mouseInside`). Do not use `:hover` or `mouseenter` to decide pausing.
+- The track is the original cards plus a clone of each (102 cards for 49 products, 2 extra DP School Shoes photos) for a seamless loop. Clones are `aria-hidden` with `tabindex="-1"` links.
+- Mouse drag captures the pointer only after 5px of movement, so a plain click still follows a link. Touch uses native scrolling. `prefers-reduced-motion` disables auto-scroll.
+
+**Clicking a carousel product opens that product**
+- There are no per-product pages. Products open in a modal on `products.html`.
+- Each carousel card's image and name are wrapped in `<a class="card-link" href="products.html?product=<id>">`. The `<id>` must match an `id` in the `products-data` JSON in `products.html`.
+- `assets/js/products.js` opens the modal for `?product=<id>` on load (unknown ids are ignored), and keeps the URL in sync while the modal opens and closes (`history.replaceState`), so product links can be shared. Works together with `?filter=`.
+- The WhatsApp "Enquire" button on each card is unchanged.
+
+**Product names:** home carousel names now match `products.html` exactly (DP-0131, DP-1101, DP-1102, Dr Hi-Fi Choice, Hi Kitty, Roma). `products.html` is the source of truth. When adding a product, add it to the `products-data` JSON first, then add a carousel card in `index.html` with the same name and a `card-link` to its id.
+
+**Checks before shipping a carousel or product change**
+- Every `card-link` id exists in `products-data`, and card names match.
+- Carousel moves at simulated 120Hz and after a tap on mobile (override `requestAnimationFrame` to ~8ms in Playwright).
+- Click, keyboard Enter, and touch tap open the right modal. A mouse drag does not navigate.
+- Tested in Chromium only so far. Safari and iOS not yet tested.
+
+**Deploy:** pushing to `main` triggers the GitHub Pages `build` and `deploy` checks (about 15 seconds). Verified live on 2026-12-03: the live `index.html`, `main.js` and `products.js` were byte-identical to `main`. Claude Code cloud sessions need the `arbuda-plastic` environment (it allows `www.arbudaplastic.co.in`) to fetch the live site; the Default environment blocks it.
+
 ## Status
 
 Live and stable. Maintained on an as-needed basis.
