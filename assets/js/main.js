@@ -200,27 +200,37 @@
     else if (viewport.scrollLeft < 0) viewport.scrollLeft += halfWidth;
   }
 
-  /* ── Auto-scroll loop ── */
-  var SPEED = 0.9;          /* px per frame (~54px/s at 60fps) */
+  /* ── Auto-scroll loop ──
+     Browsers round scrollLeft to whole (device) pixels, so adding a
+     sub-pixel step each frame gets dropped (e.g. 0.45px/frame on a 120Hz
+     screen never moves). Track the position as a float and write it out. */
+  var SPEED = 54;           /* px per second */
   var paused = false;
-  var rafId = null;
+  var mouseInside = false;
+  var pos = viewport.scrollLeft;
   var lastTs = 0;
 
   function tick(ts) {
-    if (!lastTs) lastTs = ts;
-    var dt = ts - lastTs;
+    var dt = lastTs ? Math.min(ts - lastTs, 100) : 0;
     lastTs = ts;
-    if (!paused) {
-      viewport.scrollLeft += SPEED * (dt / 16.67);
-      normalize();
+    /* resync if the user (or momentum scroll) moved it */
+    if (paused || Math.abs(viewport.scrollLeft - pos) > 2) pos = viewport.scrollLeft;
+    if (!paused && halfWidth > 0) {
+      pos += SPEED * dt / 1000;
+      if (pos >= halfWidth) pos -= halfWidth;
+      viewport.scrollLeft = pos;
     }
-    rafId = requestAnimationFrame(tick);
+    requestAnimationFrame(tick);
   }
-  if (!reduce) rafId = requestAnimationFrame(tick);
+  if (!reduce) requestAnimationFrame(tick);
 
-  /* ── Hover pause (desktop) ── */
-  viewport.addEventListener('mouseenter', function () { paused = true; });
-  viewport.addEventListener('mouseleave', function () { if (!dragging) paused = false; });
+  /* ── Hover pause (real mouse only; touch taps leave a sticky :hover) ── */
+  viewport.addEventListener('pointerenter', function (e) {
+    if (e.pointerType === 'mouse') { mouseInside = true; paused = true; }
+  });
+  viewport.addEventListener('pointerleave', function (e) {
+    if (e.pointerType === 'mouse') { mouseInside = false; if (!dragging) paused = false; }
+  });
 
   /* ── Manual wheel / touch scroll pause, resume after idle ── */
   var idleTimer = null;
@@ -231,7 +241,7 @@
       if (!hovering()) paused = false;
     }, 1500);
   }
-  function hovering() { return viewport.matches(':hover'); }
+  function hovering() { return mouseInside; }
 
   viewport.addEventListener('wheel', function (e) {
     /* translate vertical wheel into horizontal scroll for trackpads/mice */
